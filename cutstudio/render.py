@@ -145,10 +145,22 @@ def export_timeline(
                     command += ["-i", clip["path"]]
                 input_indexes[clip_id] = len(input_indexes)
 
-            video_clips = [c for c in valid_clips if c.get("kind", "video") in ("video", "title")]
+            track_map = {track["id"]: track for track in tracks}
+            def track_for(clip):
+                return track_map.get(clip.get("track_id"), {})
+
+            video_clips = [
+                c for c in valid_clips
+                if c.get("kind", "video") in ("video", "title")
+                and track_for(c).get("visible", True)
+            ]
             audio_clips = [
                 c for c in valid_clips
-                if c.get("kind") == "audio" or (c.get("kind", "video") == "video" and c.get("has_audio", False) and c.get("include_audio", True))
+                if not track_for(c).get("muted", False)
+                and (
+                    c.get("kind") == "audio"
+                    or (c.get("kind", "video") == "video" and c.get("has_audio", False) and c.get("include_audio", True))
+                )
             ]
 
             filter_parts = [
@@ -156,7 +168,8 @@ def export_timeline(
             ]
             current_video = "canvas0"
             clip_track_order = {track["id"]: i for i, track in enumerate(tracks)}
-            video_clips.sort(key=lambda c: (clip_track_order.get(c.get("track_id"), 0), c["timeline_start"]))
+            # UI order is top-to-bottom; composite bottom layers first.
+            video_clips.sort(key=lambda c: (-clip_track_order.get(c.get("track_id"), 0), c["timeline_start"]))
 
             for index, clip in enumerate(video_clips):
                 input_index = input_indexes[clip["id"]]
@@ -189,9 +202,9 @@ def export_timeline(
                 fade_in = _clamp(clip.get("fade_in", 0), 0, min(5, duration / 2), 0)
                 fade_out = _clamp(clip.get("fade_out", 0), 0, min(5, duration / 2), 0)
                 if fade_in > 0:
-                    chain += f",fade=t=in:st=0:d={fade_in:.3f}:alpha=1"
+                    chain += f",fade=t=in:st={timeline_start:.3f}:d={fade_in:.3f}:alpha=1"
                 if fade_out > 0:
-                    chain += f",fade=t=out:st={max(0, duration - fade_out):.3f}:d={fade_out:.3f}:alpha=1"
+                    chain += f",fade=t=out:st={max(timeline_start, timeline_end - fade_out):.3f}:d={fade_out:.3f}:alpha=1"
                 video_source_label = f"vsrc{index}"
                 filter_parts.append(chain + f"[{video_source_label}]")
                 filter_parts.append(
