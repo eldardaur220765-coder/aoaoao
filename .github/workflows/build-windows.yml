@@ -34,6 +34,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Syntax check
+        run: python -m compileall -q app.py cutstudio tests
+
+      - name: Run render regression tests
+        run: python -m unittest discover -s tests -v
+
       - name: Build executable
         run: python build_windows.py
 
