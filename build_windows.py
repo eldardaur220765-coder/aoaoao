@@ -12,7 +12,7 @@ def main() -> int:
     separator = ";" if os.name == "nt" else ":"
     command = [
         sys.executable, "-m", "PyInstaller",
-        "--noconfirm", "--clean", "--windowed",
+        "--noconfirm", "--clean", "--onefile", "--windowed",
         "--name", "CutStudio",
         "--collect-all", "imageio_ffmpeg",
         "--collect-submodules", "PySide6.QtMultimedia",
