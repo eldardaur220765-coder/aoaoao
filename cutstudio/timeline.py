@@ -37,6 +37,7 @@ class TimelineClipItem(QGraphicsRectItem):
         self._resize_press_x = 0.0
         self._resize_original_start = self.source_start
         self._resize_original_end = self.source_end
+        self._resize_original_timeline_start = self.timeline_start
         self._resize_original_pos = QPointF()
         self._trim_changed = False
         super().__init__(QRectF(0, 0, max(48, duration * view.pixels_per_second), CLIP_H))
@@ -119,6 +120,7 @@ class TimelineClipItem(QGraphicsRectItem):
             self._resize_press_x = event.scenePos().x()
             self._resize_original_start = self.source_start
             self._resize_original_end = self.source_end
+            self._resize_original_timeline_start = self.timeline_start
             self._resize_original_pos = QPointF(self.pos())
             self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
         else:
@@ -136,7 +138,7 @@ class TimelineClipItem(QGraphicsRectItem):
             applied = new_start - self._resize_original_start
             if abs(applied) > 0.0001:
                 self.source_start = new_start
-                self.timeline_start = max(0.0, self.timeline_start + applied)
+                self.timeline_start = max(0.0, self._resize_original_timeline_start + applied)
                 self.setPos(
                     self._resize_original_pos.x() + applied * self.view.pixels_per_second,
                     self._resize_original_pos.y(),
