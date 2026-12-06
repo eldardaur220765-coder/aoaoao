@@ -149,6 +149,8 @@ class CutStudioWindow(QMainWindow):
         self.playhead = 0.0
         self.worker: ExportWorker | None = None
         self.dirty = False
+        self.history: list[dict] = []
+        self.history_index = -1
         self._loading_inspector = False
 
         self.player = QMediaPlayer(self)
@@ -169,6 +171,7 @@ class CutStudioWindow(QMainWindow):
         self.autosave_timer.start()
 
         self.statusBar().showMessage("Готово. Перетащите медиафайлы из библиотеки на дорожки таймлайна.")
+        self._reset_history()
         QTimer.singleShot(500, self._offer_recovery)
 
     def _build_ui(self):
@@ -189,12 +192,14 @@ class CutStudioWindow(QMainWindow):
         self.btn_new = QPushButton("Новый")
         self.btn_open = QPushButton("Открыть")
         self.btn_save = QPushButton("Сохранить")
+        self.btn_undo = QPushButton("↶")
+        self.btn_redo = QPushButton("↷")
         self.btn_import_video = QPushButton("＋ Видео")
         self.btn_import_audio = QPushButton("＋ Аудио")
         self.btn_add_title = QPushButton("＋ Титр")
         self.btn_export = QPushButton("Экспорт")
         self.btn_export.setObjectName("primary")
-        for button in (self.btn_new, self.btn_open, self.btn_save):
+        for button in (self.btn_new, self.btn_open, self.btn_save, self.btn_undo, self.btn_redo):
             toolbar.addWidget(button)
         toolbar.addSpacing(8)
         toolbar.addWidget(self.btn_import_video)
@@ -324,11 +329,13 @@ class CutStudioWindow(QMainWindow):
         self.btn_add_title_track = QPushButton("＋ Дорожка титров")
         self.btn_split = QPushButton("✂ Разделить")
         self.btn_delete = QPushButton("Удалить")
+        self.btn_toggle_track = QPushButton("Скрыть/включить дорожку")
         timeline_header.addWidget(self.btn_add_video_track)
         timeline_header.addWidget(self.btn_add_audio_track)
         timeline_header.addWidget(self.btn_add_title_track)
         timeline_header.addWidget(self.btn_split)
         timeline_header.addWidget(self.btn_delete)
+        timeline_header.addWidget(self.btn_toggle_track)
         main_layout.addLayout(timeline_header)
 
         self.timeline = TimelineView()
@@ -354,6 +361,8 @@ class CutStudioWindow(QMainWindow):
 
         self.btn_new.clicked.connect(self.new_project)
         self.btn_open.clicked.connect(self.open_project)
+        self.btn_undo.clicked.connect(self.undo)
+        self.btn_redo.clicked.connect(self.redo)
         self.btn_save.clicked.connect(self.save_project)
         self.btn_import_video.clicked.connect(self.import_video)
         self.btn_import_audio.clicked.connect(self.import_audio)
@@ -367,6 +376,7 @@ class CutStudioWindow(QMainWindow):
         self.btn_add_title_track.clicked.connect(lambda: self.add_track("title"))
         self.btn_split.clicked.connect(self.split_selected_clip)
         self.btn_delete.clicked.connect(self.delete_selected_clip)
+        self.btn_toggle_track.clicked.connect(self.toggle_selected_track)
         self.btn_export.clicked.connect(self.export_project)
 
         self.timeline.clipSelected.connect(self.select_clip)
@@ -415,6 +425,8 @@ class CutStudioWindow(QMainWindow):
     def _connect_shortcuts(self):
         QShortcut(QKeySequence("Ctrl+S"), self, self.save_project)
         QShortcut(QKeySequence("Ctrl+O"), self, self.open_project)
+        QShortcut(QKeySequence("Ctrl+Z"), self, self.undo)
+        QShortcut(QKeySequence("Ctrl+Y"), self, self.redo)
         QShortcut(QKeySequence("Ctrl+I"), self, self.import_video)
         QShortcut(QKeySequence("Delete"), self, self.delete_selected_clip)
         QShortcut(QKeySequence("S"), self, self.split_selected_clip)
