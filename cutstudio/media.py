@@ -44,7 +44,7 @@ def inspect_media(path: str) -> MediaInfo:
     if duration <= 0:
         raise ValueError("Видео имеет нулевую длительность.")
 
-    has_audio = bool(re.search(r"Stream #\S+: Audio:", output, re.IGNORECASE))
+    has_audio = bool(re.search(r"Audio:", output, re.IGNORECASE))
     return MediaInfo(str(file_path.resolve()), duration, has_audio)
 
 
