@@ -432,8 +432,87 @@ class CutStudioWindow(QMainWindow):
         QShortcut(QKeySequence("S"), self, self.split_selected_clip)
         QShortcut(QKeySequence("Space"), self, self._toggle_preview)
 
+    def _capture_history_state(self):
+        return {
+            "tracks": copy.deepcopy(self.tracks),
+            "clips": copy.deepcopy(self.clips),
+            "playhead": self.playhead,
+            "current_clip_id": self.current_clip_id,
+        }
+
+    def _reset_history(self):
+        self.history = [self._capture_history_state()]
+        self.history_index = 0
+        self._update_history_buttons()
+
+    def _commit_history(self):
+        if not self.history:
+            self._reset_history()
+            return
+        snapshot = self._capture_history_state()
+        current = self.history[self.history_index]
+        if snapshot == current:
+            return
+        self.history = self.history[:self.history_index + 1]
+        self.history.append(snapshot)
+        if len(self.history) > 100:
+            self.history.pop(0)
+        self.history_index = len(self.history) - 1
+        self._update_history_buttons()
+
+    def _update_history_buttons(self):
+        if hasattr(self, "btn_undo"):
+            self.btn_undo.setEnabled(self.history_index > 0)
+            self.btn_redo.setEnabled(0 <= self.history_index < len(self.history) - 1)
+
+    def _restore_history(self, index: int):
+        if not 0 <= index < len(self.history):
+            return
+        state = copy.deepcopy(self.history[index])
+        self.player.stop()
+        self.tracks = state["tracks"]
+        self.clips = state["clips"]
+        self.playhead = state["playhead"]
+        self.current_clip_id = state["current_clip_id"]
+        if not self._find_clip(self.current_clip_id):
+            self.current_clip_id = self.clips[0]["id"] if self.clips else None
+        self.history_index = index
+        self.dirty = True
+        self._refresh_timeline()
+        if self.current_clip_id:
+            self.select_clip(self.current_clip_id)
+        self._update_history_buttons()
+        self.statusBar().showMessage("История изменений восстановлена.")
+
+    def undo(self):
+        if self.history_index > 0:
+            self._restore_history(self.history_index - 1)
+
+    def redo(self):
+        if self.history_index < len(self.history) - 1:
+            self._restore_history(self.history_index + 1)
+
+    def toggle_selected_track(self):
+        clip = self._find_clip(self.current_clip_id)
+        if not clip:
+            QMessageBox.information(self, "Дорожка", "Сначала выберите клип на дорожке.")
+            return
+        track = self._track_by_id(clip["track_id"])
+        if not track:
+            return
+        if track["type"] == "audio":
+            track["muted"] = not track.get("muted", False)
+            state = "выключен звук" if track["muted"] else "звук включён"
+        else:
+            track["visible"] = not track.get("visible", True)
+            state = "дорожка скрыта" if not track["visible"] else "дорожка видима"
+        self._mark_dirty()
+        self._refresh_timeline()
+        self.statusBar().showMessage(f"{track['name']}: {state}")
+
     def _mark_dirty(self):
         self.dirty = True
+        self._commit_history()
 
     def _find_clip(self, clip_id: str | None):
         return next((clip for clip in self.clips if clip["id"] == clip_id), None)
@@ -926,6 +1005,7 @@ class CutStudioWindow(QMainWindow):
         self._refresh_timeline()
         if self.current_clip_id:
             self.select_clip(self.current_clip_id)
+        self._reset_history()
         if missing:
             unique_missing = list(dict.fromkeys(missing))
             QMessageBox.warning(
@@ -971,6 +1051,7 @@ class CutStudioWindow(QMainWindow):
         self.playhead = 0.0
         self.dirty = False
         self._refresh_timeline()
+        self._reset_history()
         self.inspector_name.setText("Клип не выбран")
         self.statusBar().showMessage("Создан новый проект.")
 
