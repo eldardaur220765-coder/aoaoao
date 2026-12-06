@@ -13,6 +13,7 @@ class MediaInfo:
     path: str
     duration: float
     has_audio: bool
+    has_video: bool
 
 
 def ffmpeg_path() -> str:
@@ -37,15 +38,19 @@ def inspect_media(path: str) -> MediaInfo:
     output = (result.stdout or "") + "\n" + (result.stderr or "")
     match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", output)
     if not match:
-        raise ValueError("FFmpeg не смог определить длительность файла. Возможно, формат не поддерживается.")
+        raise ValueError("FFmpeg не смог определить длительность файла. Формат может не поддерживаться.")
 
     hours, minutes, seconds = match.groups()
     duration = int(hours) * 3600 + int(minutes) * 60 + float(seconds)
     if duration <= 0:
-        raise ValueError("Видео имеет нулевую длительность.")
+        raise ValueError("Медиафайл имеет нулевую длительность.")
 
-    has_audio = bool(re.search(r"Audio:", output, re.IGNORECASE))
-    return MediaInfo(str(file_path.resolve()), duration, has_audio)
+    has_audio = bool(re.search(r"\bAudio:", output, re.IGNORECASE))
+    has_video = bool(re.search(r"\bVideo:", output, re.IGNORECASE))
+    if not has_audio and not has_video:
+        raise ValueError("В файле не найден аудио- или видеопоток.")
+
+    return MediaInfo(str(file_path.resolve()), duration, has_audio, has_video)
 
 
 def format_time(seconds: float) -> str:
