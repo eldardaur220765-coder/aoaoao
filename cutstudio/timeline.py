@@ -62,6 +62,9 @@ class TimelineClipItem(QGraphicsRectItem):
         painter.setPen(QPen(QColor("#dce6ff") if self.isSelected() else base.lighter(145), 2 if self.isSelected() else 1))
         painter.setBrush(QBrush(base))
         painter.drawRoundedRect(rect, 6, 6)
+        painter.setPen(QPen(QColor(255, 255, 255, 170), 2))
+        painter.drawLine(4, 9, 4, int(rect.height() - 9))
+        painter.drawLine(int(rect.width() - 4), 9, int(rect.width() - 4), int(rect.height() - 9))
 
         # Subtle clip-content marks make the timeline easier to scan.
         painter.setPen(QPen(QColor(255, 255, 255, 32), 1))
@@ -245,7 +248,12 @@ class TimelineView(QGraphicsView):
             track_color = QColor("#171f2b") if index % 2 == 0 else QColor("#141c27")
             self.timeline_scene.addRect(0, y, width, TRACK_H, QPen(QColor("#283446"), 1), QBrush(track_color))
             self.timeline_scene.addRect(0, y, GUTTER_W - 2, TRACK_H, QPen(Qt.PenStyle.NoPen), QBrush(QColor("#202a39")))
-            name = self.timeline_scene.addText(track.get("name", track["id"]), QFont("Segoe UI", 9, QFont.Weight.Bold))
+            track_name = track.get("name", track["id"])
+            if track.get("type") == "audio" and track.get("muted", False):
+                track_name += " · MUTED"
+            elif track.get("type") != "audio" and not track.get("visible", True):
+                track_name += " · HIDDEN"
+            name = self.timeline_scene.addText(track_name, QFont("Segoe UI", 8, QFont.Weight.Bold))
             name.setDefaultTextColor(QColor("#d7dfed"))
             name.setPos(12, y + 22)
             kind = self.timeline_scene.addText(track.get("type", "").upper())
