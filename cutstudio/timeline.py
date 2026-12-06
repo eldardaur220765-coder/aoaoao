@@ -244,7 +244,7 @@ class TimelineView(QGraphicsView):
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             scene_point = self.mapToScene(event.position().toPoint())
-            hit_clip = any(isinstance(item, TimelineClipItem) for item in self.items(scene_point))
+            hit_clip = any(isinstance(item, TimelineClipItem) for item in self.timeline_scene.items(scene_point))
             if scene_point.x() >= GUTTER_W and not hit_clip:
                 seconds = (scene_point.x() - GUTTER_W) / self.pixels_per_second
                 self.set_playhead(seconds, notify=True)
