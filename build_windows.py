@@ -15,6 +15,7 @@ def main() -> int:
         "--noconfirm", "--clean", "--onefile", "--windowed",
         "--name", "CutStudio",
         "--collect-all", "imageio_ffmpeg",
+        "--collect-all", "PIL",
         "--collect-submodules", "PySide6.QtMultimedia",
         "--collect-submodules", "PySide6.QtMultimediaWidgets",
         "--add-binary", f"{ffmpeg}{separator}.",
