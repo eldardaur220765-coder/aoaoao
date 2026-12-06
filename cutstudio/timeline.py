@@ -27,8 +27,18 @@ class TimelineClipItem(QGraphicsRectItem):
         duration = max(0.1, float(clip["source_end"]) - float(clip["source_start"]))
         self.track_index = track_index
         self.duration = duration
+        self.source_start = float(clip["source_start"])
+        self.source_end = float(clip["source_end"])
+        self.media_duration = float(clip.get("media_duration", self.source_end))
         self.timeline_start = max(0.0, float(clip["timeline_start"]))
         self.previous_track_index = track_index
+        self._resize_edge = None
+        self._resizing = False
+        self._resize_press_x = 0.0
+        self._resize_original_start = self.source_start
+        self._resize_original_end = self.source_end
+        self._resize_original_pos = QPointF()
+        self._trim_changed = False
         super().__init__(QRectF(0, 0, max(48, duration * view.pixels_per_second), CLIP_H))
         self.setBrush(QBrush(self.color))
         self.setPen(QPen(self.color.lighter(145), 1.2))
@@ -39,6 +49,7 @@ class TimelineClipItem(QGraphicsRectItem):
             | QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges
         )
         self.setZValue(5)
+        self.setAcceptHoverEvents(True)
         self.setToolTip(f"{self.name}\n{duration:.2f} сек.")
         self.setPos(GUTTER_W + self.timeline_start * view.pixels_per_second,
                     HEADER_H + track_index * TRACK_H + (TRACK_H - CLIP_H) / 2)
@@ -79,23 +90,88 @@ class TimelineClipItem(QGraphicsRectItem):
             candidate = max(0, min(len(self.view.tracks) - 1, candidate))
             candidate = self.view.compatible_track_index(self.clip_kind, candidate)
             point.setY(HEADER_H + candidate * TRACK_H + (TRACK_H - CLIP_H) / 2)
-            point.setX(self.view.snap_scene_x(point.x(), self.clip_id))
+            if not self._resizing:
+                point.setX(self.view.snap_scene_x(point.x(), self.clip_id))
             return point
         return super().itemChange(change, value)
+
+    def hoverMoveEvent(self, event):
+        x = event.pos().x()
+        if x <= 9 or x >= self.rect().width() - 9:
+            self.setCursor(Qt.CursorShape.SizeHorCursor)
+        else:
+            self.unsetCursor()
+        super().hoverMoveEvent(event)
 
     def mousePressEvent(self, event):
         self.previous_track_index = self.track_index
         self.view.clipSelected.emit(self.clip_id)
+        self._resize_edge = None
+        x = event.pos().x()
+        if x <= 9:
+            self._resize_edge = "left"
+        elif x >= self.rect().width() - 9:
+            self._resize_edge = "right"
+
+        if self._resize_edge:
+            self._resizing = True
+            self._trim_changed = False
+            self._resize_press_x = event.scenePos().x()
+            self._resize_original_start = self.source_start
+            self._resize_original_end = self.source_end
+            self._resize_original_pos = QPointF(self.pos())
+            self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
+        else:
+            self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
         super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if not self._resizing:
+            super().mouseMoveEvent(event)
+            return
+
+        delta = (event.scenePos().x() - self._resize_press_x) / self.view.pixels_per_second
+        if self._resize_edge == "left":
+            new_start = max(0.0, min(self._resize_original_end - 0.05, self._resize_original_start + delta))
+            applied = new_start - self._resize_original_start
+            if abs(applied) > 0.0001:
+                self.source_start = new_start
+                self.timeline_start = max(0.0, self.timeline_start + applied)
+                self.setPos(
+                    self._resize_original_pos.x() + applied * self.view.pixels_per_second,
+                    self._resize_original_pos.y(),
+                )
+                self.setRect(0, 0, max(48, (self.source_end - self.source_start) * self.view.pixels_per_second), CLIP_H)
+                self._trim_changed = True
+        elif self._resize_edge == "right":
+            new_end = max(self._resize_original_start + 0.05,
+                          min(self.media_duration, self._resize_original_end + delta))
+            if abs(new_end - self._resize_original_end) > 0.0001:
+                self.source_end = new_end
+                self.setRect(0, 0, max(48, (self.source_end - self.source_start) * self.view.pixels_per_second), CLIP_H)
+                self._trim_changed = True
+        event.accept()
 
     def mouseReleaseEvent(self, event):
         super().mouseReleaseEvent(event)
-        self.view._clip_released(self)
+        if self._resizing:
+            self._resizing = False
+            self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+            if self._trim_changed:
+                self.view.clipTrimmed.emit(
+                    self.clip_id, self.source_start, self.source_end,
+                    max(0.0, (self.pos().x() - GUTTER_W) / self.view.pixels_per_second),
+                )
+            self._resize_edge = None
+            self._trim_changed = False
+        else:
+            self.view._clip_released(self)
 
 
 class TimelineView(QGraphicsView):
     clipSelected = Signal(str)
     clipMoved = Signal(str, str, float)
+    clipTrimmed = Signal(str, float, float, float)
     playheadChanged = Signal(float)
     mediaDropped = Signal(str, str, float)
 
