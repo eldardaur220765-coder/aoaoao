@@ -1210,13 +1210,22 @@ class CutStudioWindow(QMainWindow):
 
 
 def main():
-    app = QApplication(sys.argv)
+    smoke_test = "--smoke-test" in sys.argv[1:]
+    qt_args = [sys.argv[0]] if smoke_test else sys.argv
+    app = QApplication(qt_args)
     app.setApplicationName(APP_NAME)
     install_exception_handler(app)
     window = CutStudioWindow()
     window.show()
-    sys.exit(app.exec())
+
+    if smoke_test:
+        app.processEvents()
+        window.close()
+        app.processEvents()
+        return 0
+
+    return app.exec()
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
