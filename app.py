@@ -164,6 +164,7 @@ class CutStudioWindow(QMainWindow):
         self._build_ui()
         self._apply_theme()
         self._connect_shortcuts()
+        self._refresh_timeline()
 
         self.autosave_timer = QTimer(self)
         self.autosave_timer.setInterval(45_000)
