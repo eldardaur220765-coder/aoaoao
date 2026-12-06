@@ -24,6 +24,9 @@ class ApplicationSmokeTests(unittest.TestCase):
         self.assertEqual(window.tracks[0]["type"], "title")
         self.assertIsNotNone(window.timeline)
         self.assertEqual(len(window.timeline.tracks), 5)
+        profiles = [window.profile_box.itemData(i) for i in range(window.profile_box.count())]
+        self.assertIn((1080, 1920), profiles)
+        self.assertIn((1080, 1080), profiles)
         self.assertEqual(len(window.timeline.clip_items), 0)
 
         window.close()
