@@ -23,6 +23,7 @@ class ApplicationSmokeTests(unittest.TestCase):
         self.assertEqual(len(window.tracks), 5)
         self.assertEqual(window.tracks[0]["type"], "title")
         self.assertIsNotNone(window.timeline)
+        self.assertEqual(len(window.timeline.tracks), 5)
         self.assertEqual(len(window.timeline.clip_items), 0)
 
         window.close()
