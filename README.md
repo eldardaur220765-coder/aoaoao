@@ -5,7 +5,7 @@ CutStudio Pro — Windows desktop video editor built with PySide6 and FFmpeg.
 ## Editing features
 
 - Multi-track timeline with independent video, audio and title tracks.
-- Drag media from the library to a track; move clips along the timeline and between compatible tracks.
+- Drag media from the library to a track; move clips along the timeline and between compatible tracks. Trim clip edges directly with the mouse.
 - Timeline snapping to clip edges and playhead positioning; Ctrl + mouse wheel changes zoom.
 - Split a selected clip at the playhead, move/delete clips, and adjust source in/out and timeline position numerically.
 - Add title overlays with centered text, fade in and fade out.
@@ -15,7 +15,7 @@ CutStudio Pro — Windows desktop video editor built with PySide6 and FFmpeg.
 - Undo/redo history (100 states).
 - Project save/open in .cutstudio format; v1 projects are migrated to the multi-track layout.
 - Atomic project save with a backup copy, periodic autosave, recovery prompt after restart and crash log.
-- MP4 export in Full HD, QHD or 4K at 24/25/30/50/60 FPS using H.264 and AAC.
+- MP4 export in HD, Full HD, vertical 9:16, square 1:1, QHD or 4K at 24/25/30/50/60 FPS using H.264 and AAC.
 
 ## Current editing workflow
 
