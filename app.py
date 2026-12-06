@@ -386,6 +386,7 @@ class CutStudioWindow(QMainWindow):
 
         self.timeline.clipSelected.connect(self.select_clip)
         self.timeline.clipMoved.connect(self.move_clip)
+        self.timeline.clipTrimmed.connect(self.trim_clip_from_timeline)
         self.timeline.playheadChanged.connect(self.set_playhead)
         self.timeline.mediaDropped.connect(self.add_media_to_timeline)
 
@@ -627,6 +628,7 @@ class CutStudioWindow(QMainWindow):
                 "path": path,
                 "source_start": 0.0,
                 "source_end": float(media["duration"]),
+                "media_duration": float(media["duration"]),
                 "timeline_start": max(0.0, float(timeline_start)),
                 "track_id": target_track_id,
                 "has_audio": bool(media["has_audio"]),
@@ -662,6 +664,7 @@ class CutStudioWindow(QMainWindow):
             "text": text.strip(),
             "source_start": 0.0,
             "source_end": 5.0,
+            "media_duration": 5.0,
             "timeline_start": self.playhead,
             "track_id": track_id,
             "font_size": 76,
@@ -758,6 +761,21 @@ class CutStudioWindow(QMainWindow):
         self._mark_dirty()
         self._refresh_timeline()
         self.statusBar().showMessage("Параметры клипа применены.")
+
+    def trim_clip_from_timeline(self, clip_id: str, source_start: float, source_end: float, timeline_start: float):
+        clip = self._find_clip(clip_id)
+        if not clip:
+            return
+        if source_end - source_start < 0.05:
+            return
+        clip["source_start"] = max(0.0, float(source_start))
+        clip["source_end"] = float(source_end)
+        clip["timeline_start"] = max(0.0, float(timeline_start))
+        self.current_clip_id = clip_id
+        self._mark_dirty()
+        self._refresh_timeline()
+        self.select_clip(clip_id)
+        self.statusBar().showMessage("Клип обрезан перетаскиванием края.")
 
     def move_clip(self, clip_id: str, track_id: str, timeline_start: float):
         clip = self._find_clip(clip_id)
@@ -918,6 +936,7 @@ class CutStudioWindow(QMainWindow):
                 migrated_clips.append({
                     "id": new_id(), "kind": "video", "path": path,
                     "source_start": start, "source_end": end,
+                    "media_duration": media.duration,
                     "timeline_start": cursor, "track_id": "v1",
                     "has_audio": media.has_audio, "include_audio": media.has_audio,
                     "volume": 1.0, "fade_in": 0.0, "fade_out": 0.0,
@@ -980,6 +999,7 @@ class CutStudioWindow(QMainWindow):
             media_path = clip["path"]
             if not Path(media_path).is_file():
                 missing.append(media_path)
+                clip["media_duration"] = max(float(clip.get("media_duration", clip["source_end"])), float(clip["source_end"]))
                 continue
             if media_path not in media_library:
                 info = inspect_media(media_path)
@@ -988,6 +1008,7 @@ class CutStudioWindow(QMainWindow):
                     "has_audio": info.has_audio, "has_video": info.has_video,
                 }
             info = media_library[media_path]
+            clip["media_duration"] = info["duration"]
             clip["has_audio"] = info["has_audio"]
             clip["source_end"] = min(float(clip["source_end"]), info["duration"])
             if clip["source_end"] - float(clip["source_start"]) < 0.05:
