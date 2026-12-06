@@ -913,6 +913,7 @@ class CutStudioWindow(QMainWindow):
             self._atomic_write_project(Path(path))
             self.project_path = path
             self.dirty = False
+            self._remove_autosave()
             self.statusBar().showMessage(f"Проект сохранён: {path}")
         except Exception as error:
             LOGGER.exception("Project save failed")
@@ -1076,6 +1077,7 @@ class CutStudioWindow(QMainWindow):
         self.current_clip_id = None
         self.playhead = 0.0
         self.dirty = False
+        self._remove_autosave()
         self._refresh_timeline()
         self._reset_history()
         self.inspector_name.setText("Клип не выбран")
@@ -1084,8 +1086,17 @@ class CutStudioWindow(QMainWindow):
     def _autosave_path(self) -> Path:
         return app_data_dir() / "autosave.cutstudio"
 
+    def _remove_autosave(self):
+        try:
+            path = self._autosave_path()
+            if path.exists():
+                path.unlink()
+        except OSError:
+            LOGGER.exception("Could not remove stale autosave")
+
     def _autosave(self):
-        if not self.clips:
+        if not self.dirty or not self.clips:
+            self._remove_autosave()
             return
         try:
             self._atomic_write_project(self._autosave_path())
@@ -1119,6 +1130,8 @@ class CutStudioWindow(QMainWindow):
             except Exception as error:
                 LOGGER.exception("Recovery failed")
                 QMessageBox.warning(self, "Ошибка восстановления", str(error))
+        else:
+            self._remove_autosave()
 
     def export_project(self):
         if self.worker and self.worker.isRunning():
@@ -1188,7 +1201,10 @@ class CutStudioWindow(QMainWindow):
                 if self.dirty:
                     event.ignore()
                     return
-        self._autosave()
+            elif answer == QMessageBox.StandardButton.Discard:
+                self._remove_autosave()
+        else:
+            self._remove_autosave()
         self.player.stop()
         event.accept()
 
